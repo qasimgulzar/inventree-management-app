@@ -368,7 +368,7 @@ class AuthApi {
         'Basic ${base64Encode(utf8.encode('$username:$password'))}';
 
     var res = await http.get(
-      Uri.parse('$baseUrl/api/user/me/token/?name=PhotoSync'),
+      Uri.parse('$baseUrl/api/user/me/token/?name=InventreeManager'),
       headers: {'Authorization': basic, 'Accept': 'application/json'},
     ).timeout(_timeout);
 
@@ -379,7 +379,7 @@ class AuthApi {
         body: {
           'username': username,
           'password': password,
-          'name': 'PhotoSync',
+          'name': 'InventreeManager',
         },
       ).timeout(_timeout);
     }

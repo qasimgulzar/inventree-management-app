@@ -7,16 +7,16 @@ import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const PhotoSyncApp());
+  runApp(const InventreeManagerApp());
 }
 
-class PhotoSyncApp extends StatelessWidget {
-  const PhotoSyncApp({super.key});
+class InventreeManagerApp extends StatelessWidget {
+  const InventreeManagerApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'PhotoSync',
+      title: 'InventreeManager',
       debugShowCheckedModeBanner: false,
       theme: buildAppTheme(),
       home: const _StartGate(),

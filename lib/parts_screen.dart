@@ -247,7 +247,7 @@ class _PartsScreenState extends State<PartsScreen> {
               child: Image.asset('assets/inventree_logo.png', height: 24),
             ),
             const SizedBox(width: 10),
-            const Text('PhotoSync'),
+            const Text('InventreeManager'),
           ],
         ),
         actions: [

@@ -51,11 +51,11 @@ jobs:
             exit 1
           fi
           tag="v${version}-build.${{ github.run_number }}"
-          apk="photosync-${tag}.apk"
+          apk="inventreemanager-${tag}.apk"
           cp build/app/outputs/flutter-apk/app-release.apk "$apk"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
-          echo "name=PhotoSync ${version} (build ${{ github.run_number }})" >> "$GITHUB_OUTPUT"
+          echo "name=InventreeManager ${version} (build ${{ github.run_number }})" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2

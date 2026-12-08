@@ -8,10 +8,11 @@ void main() {
   testWidgets('App starts and shows a screen', (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
 
-    await tester.pumpWidget(const PhotoSyncApp());
+    await tester.pumpWidget(const InventreeManagerApp());
     await tester.pumpAndSettle();
 
     expect(find.byType(MaterialApp), findsOneWidget);
     expect(find.byType(Scaffold), findsWidgets);
+    expect(find.text('InventreeManager'), findsOneWidget);
   });
 }

@@ -1,7 +1,7 @@
-# PhotoSync — Specification
+# InventreeManager — Specification
 
 Status: As-built, including Add Part (FR-17–FR-24) and multi-server support (FR-25–FR-28).
-Version: 1.4.0
+Version: 1.4.1
 
 ## Revision history
 
@@ -12,13 +12,14 @@ Version: 1.4.0
 | 1.2.0 | 2026-12-08 | KiCad selection now uses the backend's `Symbol`/`Footprint` parameters as type-filtered dropdowns with manual entry; no extra templates are created. |
 | 1.3.0 | 2026-12-08 | Bundled dataset expanded to every KiCad symbol/footprint library (gzipped); the "Other" type lists all non-R/C symbols and footprints via a searchable picker. |
 | 1.4.0 | 2026-12-08 | Multi-server: a registry of saved servers (address + API token only), remembered addresses on Login, add/switch/remove servers while signed in, and one-time migration from the legacy single-server keys. |
+| 1.4.1 | 2026-12-08 | Renamed the app to InventreeManager (Android label, in-app titles, release naming, token label). Package name and `applicationId` are unchanged, so existing installs and data persist. |
 
 ---
 
 ## 1. Purpose
 
-PhotoSync is a mobile utility that helps an operator complete a product-photo catalogue.
-Given a parts/inventory backend that already knows every product, PhotoSync identifies the
+InventreeManager is a mobile utility that helps an operator complete a product-photo catalogue.
+Given a parts/inventory backend that already knows every product, InventreeManager identifies the
 products that still lack an image and provides a fast capture → compress → upload workflow
 for each one.
 
@@ -544,7 +545,7 @@ them on subsequent launches. Usernames and passwords are never stored.
 - The Login screen collects Base URL, Username, and Password; all are required, and the URL
   must parse as `http`/`https` with a host.
 - `AuthApi.login` requests a token with HTTP Basic auth:
-  `GET {BASE_URL}/api/user/me/token/?name=PhotoSync`.
+  `GET {BASE_URL}/api/user/me/token/?name=InventreeManager`.
 - If the server responds `404`/`405`, fall back to the legacy
   `POST {BASE_URL}/api/user/token/` with form fields `username`, `password`, `name`.
 - `401`/`403` → user-facing error explaining bad credentials, disabled basic auth, or MFA
@@ -845,7 +846,7 @@ All requests include `Accept: application/json`. Token-authenticated requests in
 
 ### 8.1 Obtain token (login)
 ```
-GET {BASE_URL}/api/user/me/token/?name=PhotoSync
+GET {BASE_URL}/api/user/me/token/?name=InventreeManager
 Authorization: Basic base64(username:password)
 ```
 - **200** → `{"token": "...", ...}` (name reissued on each login).
@@ -875,7 +876,7 @@ field "image" = <webp bytes>, filename part_{pk}_{ms}.webp, type image/webp
 
 ### 8.4 Image serving
 Thumbnails and images are served under the backend's media/static paths (e.g. `/media/...`,
-`/static/...`). PhotoSync resolves relative paths against `BASE_URL` and attaches the auth
+`/static/...`). InventreeManager resolves relative paths against `BASE_URL` and attaches the auth
 header.
 
 ### 8.5 Create part (with optional image)
@@ -943,7 +944,7 @@ compressed bytes are sent in the create request (FR-23).
 - Centered `CircularProgressIndicator` while the server registry loads.
 
 ### 10.2 Login screen
-- Branded with the official InvenTree logo (132 px), title "PhotoSync", subtitle
+- Branded with the official InvenTree logo (132 px), title "InventreeManager", subtitle
   "Sign in to InvenTree", on the cream background.
 - Fields: Base URL (URL keyboard, link icon), Username, Password (obscured, visibility
   toggle). All required; URL must be http(s) with a host.
@@ -978,7 +979,7 @@ compressed bytes are sent in the create request (FR-23).
 - Snackbars: success (default background) / error (red 700).
 
 ### 10.4 Parts screen
-- App bar: InvenTree logo (white rounded badge) + title "PhotoSync"; actions **Servers**
+- App bar: InvenTree logo (white rounded badge) + title "InventreeManager"; actions **Servers**
   (DNS popup menu), **Reload**, and **Settings** (opens the Servers screen).
 - The Servers popup lists saved servers with a check on the active one, plus **Add server…**
   and **Manage servers…**; it is disabled while an upload is in progress.

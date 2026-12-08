@@ -1,4 +1,4 @@
-# PhotoSync
+# InventreeManager
 
 A small Android-focused Flutter utility for cataloguing product photos. It connects to a
 parts (inventory) REST API, shows you exactly which products are missing an image, and lets
@@ -251,7 +251,7 @@ token; every subsequent request uses token auth (`Authorization: Token <token>`)
 
 | Operation | Method & path | Notes |
 |-----------|---------------|-------|
-| Obtain token | `GET {BASE_URL}/api/user/me/token/?name=PhotoSync` | Basic `username:password`. Returns `{"token": "..."}`. Falls back to legacy `POST /api/user/token/` (form fields) on `404`/`405`. 30 s timeout. |
+| Obtain token | `GET {BASE_URL}/api/user/me/token/?name=InventreeManager` | Basic `username:password`. Returns `{"token": "..."}`. Falls back to legacy `POST /api/user/token/` (form fields) on `404`/`405`. 30 s timeout. |
 | List parts | `GET {BASE_URL}/api/part/` | Accepts a plain JSON array **or** a paginated `{"results": [...]}` envelope. 60 s timeout. |
 | Upload image | `PATCH {BASE_URL}/api/part/{pk}/` | `multipart/form-data` with a single field named `image` (`image/webp`, filename `part_{pk}_{timestamp}.webp`). 120 s timeout. |
 | Create part | `POST {BASE_URL}/api/part/` | `multipart/form-data`: `name` (required), optional `description`, `IPN`, `category`, `copy_category_parameters=true`, and an optional `image` (WebP). 120 s timeout. |
@@ -344,7 +344,7 @@ flutter build apk --release
 Every push to `main` runs `.github/workflows/release.yml`: it installs dependencies, runs
 `flutter analyze --no-fatal-infos` and `flutter test`, builds the release APK, and publishes
 a GitHub Release tagged `v{version}-build.{run_number}` with the APK attached as
-`photosync-v{version}-build.{run_number}.apk`. The workflow can also be started manually
+`inventreemanager-v{version}-build.{run_number}.apk`. The workflow can also be started manually
 from **Run workflow**. Until a signing config is added, these APKs are debug-signed like
 local builds.
 
