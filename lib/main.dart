@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'login_screen.dart';
 import 'parts_screen.dart';
 import 'settings.dart';
-import 'settings_screen.dart';
+import 'theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,16 +18,13 @@ class PhotoSyncApp extends StatelessWidget {
     return MaterialApp(
       title: 'PhotoSync',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorSchemeSeed: Colors.indigo,
-        useMaterial3: true,
-      ),
+      theme: buildAppTheme(),
       home: const _StartGate(),
     );
   }
 }
 
-/// Opens Settings on first launch, otherwise the parts list.
+/// Opens Login on first launch, otherwise the parts list.
 class _StartGate extends StatelessWidget {
   const _StartGate();
 
@@ -42,7 +40,7 @@ class _StartGate extends StatelessWidget {
         final s = snap.data!;
         return s.isConfigured
             ? PartsScreen(settings: s)
-            : SettingsScreen(initial: s, isFirstRun: true);
+            : LoginScreen(initial: s, isFirstRun: true);
       },
     );
   }

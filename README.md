@@ -11,10 +11,16 @@ taps.
 
 ## Features
 
-- **Device-persisted connection settings** — base URL + auth token, stored with
+- **Sign in with username & password** — exchanges credentials for an InvenTree API token
+  (`GET /api/user/me/token/`), with a legacy `POST /api/user/token/` fallback. Pasting an
+  API token is still available as an alternative.
+- **InvenTree branding** — official logo plus a blue/tan/cream palette sampled from it.
+- **Device-persisted connection settings** — base URL, username, and auth token, stored with
   `shared_preferences`.
-- **First-run onboarding** — Settings opens automatically until a URL and token are saved.
+- **First-run onboarding** — the login screen opens automatically until a URL and token are saved.
 - **Parts grid** — `GET /api/part/`, sorted by name, rendered as a responsive photo grid.
+- **Stock badges** — every tile shows `in_stock` (with units) or "Out of stock", plus the
+  stock-item count in a tooltip.
 - **"Only without image" filter** — on by default; a product counts as missing a photo when
   its thumbnail is null, empty, or the backend's blank-image sentinel
   (`/static/img/blank_image.thumbnail.png`).
@@ -38,6 +44,7 @@ flowchart LR
     subgraph UI["UI layer (Material 3)"]
         direction TB
         Start["StartGate<br/>main.dart"]
+        LoginUI["LoginScreen<br/>login_screen.dart"]
         SettingsUI["SettingsScreen<br/>settings_screen.dart"]
         PartsUI["PartsScreen + _PartTile<br/>parts_screen.dart"]
     end
@@ -46,6 +53,7 @@ flowchart LR
         direction TB
         SettingsModel["AppSettings<br/>settings.dart"]
         Api["PartsApi<br/>api.dart"]
+        Auth["AuthApi<br/>api.dart"]
         PartModel["Part<br/>api.dart"]
     end
 
@@ -56,17 +64,21 @@ flowchart LR
         Compress["flutter_image_compress"]
     end
 
-    Backend[("Parts REST API<br/>Token auth")]
+    Backend[("InvenTree REST API<br/>Token auth")]
 
     Start -->|load| SettingsModel
     SettingsModel <-->|read / write| Prefs
     Start -->|configured| PartsUI
-    Start -->|not configured| SettingsUI
+    Start -->|not configured| LoginUI
+    LoginUI -->|"username + password"| Auth
+    LoginUI -->|save token| SettingsModel
+    LoginUI -.->|"Use API token"| SettingsUI
     SettingsUI -->|save| SettingsModel
     SettingsUI -->|"Test = GET /api/part/"| Api
     PartsUI -->|"list + upload"| Api
     PartsUI -->|camera / gallery| Picker
     PartsUI -->|WebP encode| Compress
+    Auth -->|"Basic auth → token"| Backend
     Api -->|"HTTP(S) + Authorization header"| Backend
     Api -.->|parse| PartModel
     PartsUI -.->|render| PartModel
@@ -79,10 +91,11 @@ flowchart TD
     Launch([App launch]) --> Init[WidgetsFlutterBinding.ensureInitialized]
     Init --> Load["StartGate: AppSettings.load()"]
     Load --> Check{isConfigured?}
-    Check -->|No — first run| Settings["SettingsScreen<br/>firstRun = true"]
-    Settings --> Validate{URL + token valid?}
-    Validate -->|No| Settings
-    Validate -->|Yes| Save[Save to SharedPreferences]
+    Check -->|No — first run| Login["LoginScreen<br/>firstRun = true"]
+    Login --> Creds{Username, password & URL valid?}
+    Creds -->|No| Login
+    Creds -->|Yes| Mint["AuthApi.login → token"]
+    Mint --> Save[Save to SharedPreferences]
     Save --> Replace[pushReplacement]
     Replace --> Parts
     Check -->|Yes| Parts["PartsScreen"]
@@ -120,8 +133,9 @@ sequenceDiagram
     PS->>Op: Snackbar "Uploaded ..."
 ```
 
-1. **Start gate** (`main.dart`) loads saved settings. Not configured → Settings screen
-   (first-run mode). Configured → Parts screen.
+1. **Start gate** (`main.dart`) loads saved settings. Not configured → **Login** screen
+   (username/password); configured → Parts screen. Token entry remains reachable from Login
+   ("Use an API token instead") and Settings.
 2. **Parts screen** lists parts, applies the missing-image filter and search, and renders
    tiles. Thumbnails are fetched from the backend with the auth header attached.
 3. **Capture flow** — tapping a tile opens a camera/gallery sheet, compresses the image to
@@ -133,11 +147,12 @@ sequenceDiagram
 
 ## Backend API contract
 
-The app expects a Django-REST-style parts API authenticated with token auth
-(`Authorization: Token <token>`).
+The app talks to InvenTree's REST API. Login uses HTTP Basic auth once to mint an API
+token; every subsequent request uses token auth (`Authorization: Token <token>`).
 
 | Operation | Method & path | Notes |
 |-----------|---------------|-------|
+| Obtain token | `GET {BASE_URL}/api/user/me/token/?name=PhotoSync` | Basic `username:password`. Returns `{"token": "..."}`. Falls back to legacy `POST /api/user/token/` (form fields) on `404`/`405`. 30 s timeout. |
 | List parts | `GET {BASE_URL}/api/part/` | Accepts a plain JSON array **or** a paginated `{"results": [...]}` envelope. 60 s timeout. |
 | Upload image | `PATCH {BASE_URL}/api/part/{pk}/` | `multipart/form-data` with a single field named `image` (`image/webp`, filename `part_{pk}_{timestamp}.webp`). 120 s timeout. |
 
@@ -148,12 +163,17 @@ The app expects a Django-REST-style parts API authenticated with token auth
   "pk": 42,
   "name": "Hex bolt M8",
   "thumbnail": "/media/parts/42.thumbnail.webp",
-  "image": "/media/parts/42.webp"
+  "image": "/media/parts/42.webp",
+  "in_stock": 12,
+  "stock_item_count": 3,
+  "units": "pcs"
 }
 ```
 
 - `name` falls back to `full_name` if absent.
 - `thumbnail` may be an absolute URL or a path relative to `BASE_URL`.
+- `in_stock` is the total quantity on hand; `stock_item_count` is the number of stock items
+  (shown in the badge tooltip); `units` is appended to the quantity when present.
 - Only the **first page** is read from paginated responses (no cursor following).
 
 ---
@@ -162,13 +182,14 @@ The app expects a Django-REST-style parts API authenticated with token auth
 
 | Area | Choice |
 |------|--------|
-| Framework | Flutter (Material 3, seed color `indigo`) |
+| Framework | Flutter (Material 3, InvenTree blue/tan/cream theme) |
 | Language | Dart, SDK `>=3.4.0 <4.0.0` |
 | HTTP | [`http`](https://pub.dev/packages/http) `^1.2.0`, `http_parser` `^4.0.2` |
 | Storage | [`shared_preferences`](https://pub.dev/packages/shared_preferences) `^2.3.0` |
 | Image acquisition | [`image_picker`](https://pub.dev/packages/image_picker) `^1.1.2` |
 | Image compression | [`flutter_image_compress`](https://pub.dev/packages/flutter_image_compress) `^2.3.0` |
 | Lints | `flutter_lints` `^4.0.0` |
+| Branding | Official InvenTree logo (`assets/inventree_logo.png`), palette `#7E97D0` / `#D9B383` / `#F6F4E7` |
 | Platform | Android only (`applicationId com.photosync.photosync`) |
 
 ---
@@ -177,7 +198,8 @@ The app expects a Django-REST-style parts API authenticated with token auth
 
 - Flutter SDK with Dart ≥ 3.4.
 - An Android device or emulator.
-- A running parts backend with a valid API token.
+- A running InvenTree (or compatible) backend. Sign in with username/password, or paste an
+  API token.
 
 ---
 
@@ -189,11 +211,13 @@ flutter devices       # confirm a device/emulator is attached
 flutter run
 ```
 
-On first launch you'll land on **Settings**:
+On first launch you'll land on the branded **Login** screen:
 
 1. **Base URL** — e.g. `https://inventory.example.com` (must be `http://` or `https://`).
-2. **Auth Token** — paste the token; a leading `Token ` prefix is stripped automatically.
-3. Tap **Test** to verify connectivity, then **Save**.
+2. **Username** and **Password** → tap **Sign in**. The app mints an InvenTree API token and
+   stores it.
+3. Prefer a token? Tap **Use an API token instead**, paste it (a leading `Token ` prefix is
+   stripped), then **Test** → **Save**. The same option lives in Settings later.
 
 ---
 
@@ -220,11 +244,16 @@ flutter create . --platforms=android --org com.photosync --project-name photosyn
 ```
 lib/
 ├── main.dart             # App root, theme, first-run StartGate
+├── theme.dart            # InvenTree palette + Material theme
+├── login_screen.dart     # InvenTree-branded username/password sign-in
 ├── settings.dart         # AppSettings model + SharedPreferences persistence
-├── settings_screen.dart  # URL/token form, Test + Save
-├── api.dart              # Part model, PartsApi (list + multipart upload)
-└── parts_screen.dart     # Grid, filter/search, capture → compress → confirm → upload
+├── settings_screen.dart  # URL/token form, Test + Save, sign-in shortcut
+├── api.dart              # Part model, PartsApi (list + upload), AuthApi (login)
+└── parts_screen.dart     # Grid with stock badges, capture → compress → upload
+assets/
+└── inventree_logo.png    # Official InvenTree logo
 test/
+├── part_model_test.dart  # Stock parsing/formatting
 └── widget_test.dart      # Smoke test: app boots to a Scaffold
 android/                  # Android host project
 ```
@@ -240,6 +269,7 @@ android/                  # Android host project
 |---------|-----------|----------------|
 | Base URL | `base_url` | Trims whitespace and trailing `/` |
 | Auth token | `auth_token` | Trims whitespace, strips leading `Token ` (case-insensitive) |
+| Username | `username` | Trimmed; used to prefill the login form |
 
 ---
 
@@ -250,15 +280,18 @@ flutter test
 flutter analyze
 ```
 
-The existing test boots the app with empty preferences and asserts a `MaterialApp` and
-`Scaffold` render. Real coverage of the API/upload flow would need a mock server.
+The tests cover the app boot path (empty preferences → Login) and the `Part` stock
+parsing/formatting. Real coverage of the login and upload flows would need a mock server.
 
 ---
 
 ## Security notes
 
-- The auth token is stored **in plaintext** in `SharedPreferences`. On a rooted/compromised
-  device it is recoverable. Consider `flutter_secure_storage` for higher-assurance deployments.
+- The auth token and username are stored **in plaintext** in `SharedPreferences`. On a
+  rooted/compromised device they are recoverable. Consider `flutter_secure_storage` for
+  higher-assurance deployments.
+- Username/password login uses HTTP Basic once to mint a token. It requires basic auth to be
+  enabled on the server; users with MFA must use an API token instead.
 - `android:usesCleartextTraffic="true"` is enabled, so **plain `http://` URLs are allowed**.
   Prefer HTTPS in production and tighten this if the backend is always TLS.
 - No token expiry/refresh logic — a stale token surfaces as a `401` in the error UI.
@@ -270,6 +303,7 @@ The existing test boots the app with empty preferences and asserts a `MaterialAp
 | Symptom | Likely cause |
 |---------|--------------|
 | "Connection failed" | Wrong URL, backend down, or `http` blocked on a hardened network. |
+| "Invalid username or password…" | Bad credentials; basic auth disabled (`INVENTREE_BASIC_AUTH_ENABLED=False`); or MFA enforced — use an API token instead. |
 | `401` / "List failed (401…)" | Invalid or expired token. Re-paste in Settings. |
 | Blank thumbnails everywhere | Backend not serving `/media/...` or paths not resolving against the base URL. |
 | "Could not open camera/gallery" | Camera/gallery permission denied at OS level. |

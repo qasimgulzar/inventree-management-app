@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'login_screen.dart';
 import 'parts_screen.dart';
 import 'settings.dart';
 
@@ -26,6 +27,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   AppSettings get _current => AppSettings(
         baseUrl: AppSettings.normalizeBaseUrl(_url.text),
         token: AppSettings.normalizeToken(_token.text),
+        username: widget.initial.username,
       );
 
   Future<void> _test() async {
@@ -54,6 +56,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } else {
       Navigator.of(context).pop(s);
     }
+  }
+
+  Future<void> _signIn() async {
+    final updated = await Navigator.of(context).push<AppSettings>(
+      MaterialPageRoute(builder: (_) => LoginScreen(initial: _current)),
+    );
+    if (!mounted || updated == null) return;
+    Navigator.of(context).pop(updated);
   }
 
   void _snack(String msg, {bool error = false}) {
@@ -142,6 +152,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : _signIn,
+              icon: const Icon(Icons.person),
+              label: const Text('Sign in with username & password'),
             ),
           ],
         ),

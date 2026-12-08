@@ -4,11 +4,19 @@ import 'package:shared_preferences/shared_preferences.dart';
 class AppSettings {
   static const _kBaseUrl = 'base_url';
   static const _kToken = 'auth_token';
+  static const _kUsername = 'username';
 
   final String baseUrl;
   final String token;
 
-  const AppSettings({required this.baseUrl, required this.token});
+  /// Last username used to sign in (for prefilling the login form).
+  final String username;
+
+  const AppSettings({
+    required this.baseUrl,
+    required this.token,
+    this.username = '',
+  });
 
   bool get isConfigured => baseUrl.isNotEmpty && token.isNotEmpty;
 
@@ -17,6 +25,7 @@ class AppSettings {
     return AppSettings(
       baseUrl: p.getString(_kBaseUrl) ?? '',
       token: p.getString(_kToken) ?? '',
+      username: p.getString(_kUsername) ?? '',
     );
   }
 
@@ -24,6 +33,7 @@ class AppSettings {
     final p = await SharedPreferences.getInstance();
     await p.setString(_kBaseUrl, baseUrl);
     await p.setString(_kToken, token);
+    await p.setString(_kUsername, username);
   }
 
   /// "https://host:8000/" -> "https://host:8000"

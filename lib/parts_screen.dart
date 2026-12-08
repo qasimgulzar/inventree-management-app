@@ -192,7 +192,21 @@ class _PartsScreenState extends State<PartsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('PhotoSync'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Image.asset('assets/inventree_logo.png', height: 24),
+            ),
+            const SizedBox(width: 10),
+            const Text('PhotoSync'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'Reload',
@@ -342,6 +356,11 @@ class _PartTile extends StatelessWidget {
                       top: 6, right: 6,
                       child: Icon(Icons.check_circle, color: Colors.green),
                     ),
+                  Positioned(
+                    left: 6,
+                    bottom: 6,
+                    child: _StockBadge(part: part),
+                  ),
                 ],
               ),
             ),
@@ -360,6 +379,47 @@ class _PartTile extends StatelessWidget {
                 onPressed: uploading ? null : onCapture,
                 icon: Icon(part.hasBlankImage ? Icons.add_a_photo : Icons.photo_camera),
                 label: Text(part.hasBlankImage ? 'Add photo' : 'Replace'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _StockBadge extends StatelessWidget {
+  final Part part;
+
+  const _StockBadge({required this.part});
+
+  @override
+  Widget build(BuildContext context) {
+    final positive = part.inStock > 0;
+    final color = positive ? Colors.green.shade700 : Colors.red.shade700;
+    final textColor = positive ? Colors.green.shade800 : Colors.red.shade800;
+    final items = part.stockItemCount;
+    return Tooltip(
+      message: '$items stock item${items == 1 ? '' : 's'}',
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+        decoration: BoxDecoration(
+          color: const Color(0xE6FFFFFF),
+          borderRadius: BorderRadius.circular(6),
+          border: Border.all(color: Colors.black12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.inventory_2_outlined, size: 13, color: color),
+            const SizedBox(width: 4),
+            Text(
+              part.stockLabel,
+              style: TextStyle(
+                fontSize: 11,
+                height: 1.1,
+                fontWeight: FontWeight.w600,
+                color: textColor,
               ),
             ),
           ],
