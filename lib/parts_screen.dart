@@ -1,16 +1,20 @@
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'add_part_screen.dart';
 import 'api.dart';
+import 'login_screen.dart';
+import 'photo_utils.dart';
+import 'server_registry.dart';
+import 'servers_screen.dart';
 import 'settings.dart';
-import 'settings_screen.dart';
 
 class PartsScreen extends StatefulWidget {
   final AppSettings settings;
-  const PartsScreen({super.key, required this.settings});
+  final ServerRegistry registry;
+  const PartsScreen({super.key, required this.settings, required this.registry});
 
   @override
   State<PartsScreen> createState() => _PartsScreenState();
@@ -65,17 +69,65 @@ class _PartsScreenState extends State<PartsScreen> {
     }).toList();
   }
 
-  Future<void> _openSettings() async {
-    final updated = await Navigator.of(context).push<AppSettings>(
-      MaterialPageRoute(builder: (_) => SettingsScreen(initial: _settings)),
+  Future<void> _openServers() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ServersScreen(registry: widget.registry),
+      ),
     );
-    if (updated != null) {
-      setState(() {
-        _settings = updated;
-        _api = PartsApi(updated);
-      });
-      _load();
+    if (!mounted) return;
+    await _syncActiveServer();
+  }
+
+  Future<void> _switchServer(String baseUrl) async {
+    if (baseUrl == widget.registry.activeUrl) return;
+    await widget.registry.activate(baseUrl);
+    await _syncActiveServer();
+  }
+
+  Future<void> _addServer() async {
+    final added = await showAddServerFlow(context, widget.registry);
+    if (!mounted || added == null) return;
+    await _syncActiveServer();
+  }
+
+  /// Re-reads the registry's active server and reloads parts for it. Falls
+  /// back to the login screen when no server remains.
+  Future<void> _syncActiveServer() async {
+    final active = widget.registry.active;
+    if (active == null) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) =>
+              LoginScreen(registry: widget.registry, isFirstRun: true),
+        ),
+      );
+      return;
     }
+    setState(() {
+      _settings = active.toSettings();
+      _api = PartsApi(_settings);
+      _parts = [];
+      _error = null;
+    });
+    await _load();
+  }
+
+  Future<void> _openAddPart() async {
+    final result = await Navigator.of(context).push<AddPartResult>(
+      MaterialPageRoute(
+        builder: (_) => AddPartScreen(settings: _settings, partsApi: _api),
+      ),
+    );
+    if (result == null) return;
+    setState(() {
+      _parts = [
+        ..._parts.where((p) => p.pk != result.part.pk),
+        result.part,
+      ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+    });
+    _snack('Added "${result.part.name}"');
   }
 
   Future<void> _chooseSource(Part part) async {
@@ -119,16 +171,7 @@ class _PartsScreenState extends State<PartsScreen> {
 
     setState(() => _uploading.add(part.pk));
     try {
-      // Resize to fit within 1280px and encode as WebP.
-      final Uint8List? webp = await FlutterImageCompress.compressWithFile(
-        shot.path,
-        minWidth: 1280,
-        minHeight: 1280,
-        quality: 80,
-        format: CompressFormat.webp,
-        autoCorrectionAngle: true,
-        keepExif: false,
-      );
+      final Uint8List? webp = await compressToWebp(shot.path);
       if (webp == null || webp.isEmpty) {
         throw ApiException('WebP conversion failed');
       }
@@ -208,6 +251,71 @@ class _PartsScreenState extends State<PartsScreen> {
           ],
         ),
         actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Servers',
+            icon: const Icon(Icons.dns_outlined),
+            enabled: _uploading.isEmpty,
+            onSelected: (value) {
+              if (value == '__add__') {
+                _addServer();
+              } else if (value == '__manage__') {
+                _openServers();
+              } else {
+                _switchServer(value);
+              }
+            },
+            itemBuilder: (ctx) {
+              final activeUrl = widget.registry.activeUrl;
+              return [
+                for (final server in widget.registry.servers)
+                  PopupMenuItem(
+                    value: server.baseUrl,
+                    child: Row(
+                      children: [
+                        Icon(
+                          server.baseUrl == activeUrl
+                              ? Icons.check
+                              : Icons.dns_outlined,
+                          size: 18,
+                          color: server.baseUrl == activeUrl
+                              ? Theme.of(ctx).colorScheme.primary
+                              : null,
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            server.baseUrl,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                if (widget.registry.servers.isNotEmpty)
+                  const PopupMenuDivider(),
+                const PopupMenuItem(
+                  value: '__add__',
+                  child: Row(
+                    children: [
+                      Icon(Icons.add, size: 18),
+                      SizedBox(width: 10),
+                      Text('Add server…'),
+                    ],
+                  ),
+                ),
+                const PopupMenuItem(
+                  value: '__manage__',
+                  child: Row(
+                    children: [
+                      Icon(Icons.settings_outlined, size: 18),
+                      SizedBox(width: 10),
+                      Text('Manage servers…'),
+                    ],
+                  ),
+                ),
+              ];
+            },
+          ),
           IconButton(
             tooltip: 'Reload',
             icon: const Icon(Icons.refresh),
@@ -216,7 +324,7 @@ class _PartsScreenState extends State<PartsScreen> {
           IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings),
-            onPressed: _openSettings,
+            onPressed: _uploading.isEmpty ? _openServers : null,
           ),
         ],
       ),
@@ -250,6 +358,11 @@ class _PartsScreenState extends State<PartsScreen> {
           const Divider(height: 1),
           Expanded(child: _buildBody(visible)),
         ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Add part',
+        onPressed: _openAddPart,
+        child: const Icon(Icons.add),
       ),
     );
   }

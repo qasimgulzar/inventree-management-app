@@ -2,15 +2,22 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'parts_screen.dart';
+import 'server_registry.dart';
+import 'servers_screen.dart';
 import 'settings.dart';
-import 'settings_screen.dart';
 
 /// InvenTree-branded sign-in screen using username + password.
 class LoginScreen extends StatefulWidget {
-  final AppSettings initial;
+  final ServerRegistry registry;
+  final String initialUrl;
   final bool isFirstRun;
 
-  const LoginScreen({super.key, required this.initial, this.isFirstRun = false});
+  const LoginScreen({
+    super.key,
+    required this.registry,
+    this.initialUrl = '',
+    this.isFirstRun = false,
+  });
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -18,9 +25,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   late final TextEditingController _url =
-      TextEditingController(text: widget.initial.baseUrl);
-  late final TextEditingController _username =
-      TextEditingController(text: widget.initial.username);
+      TextEditingController(text: widget.initialUrl);
+  final _username = TextEditingController();
   final _password = TextEditingController();
   final _formKey = GlobalKey<FormState>();
   bool _busy = false;
@@ -34,12 +40,6 @@ class _LoginScreenState extends State<LoginScreen> {
     _password.dispose();
     super.dispose();
   }
-
-  AppSettings get _current => AppSettings(
-        baseUrl: AppSettings.normalizeBaseUrl(_url.text),
-        token: widget.initial.token,
-        username: _username.text.trim(),
-      );
 
   Future<void> _signIn() async {
     if (!_formKey.currentState!.validate()) return;
@@ -56,17 +56,13 @@ class _LoginScreenState extends State<LoginScreen> {
         username: username,
         password: _password.text,
       );
-      final settings =
-          AppSettings(baseUrl: baseUrl, token: token, username: username);
-      await settings.save();
+      final settings = AppSettings(baseUrl: baseUrl, token: token);
+      await widget.registry.upsert(
+        SavedServer(baseUrl: baseUrl, token: token),
+      );
+      await widget.registry.activate(baseUrl);
       if (!mounted) return;
-      if (widget.isFirstRun) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => PartsScreen(settings: settings)),
-        );
-      } else {
-        Navigator.of(context).pop(settings);
-      }
+      _done(settings);
     } catch (e) {
       if (!mounted) return;
       setState(() => _error = e.toString());
@@ -75,20 +71,67 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  void _done(AppSettings settings) {
+    if (widget.isFirstRun) {
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => PartsScreen(
+            settings: settings,
+            registry: widget.registry,
+          ),
+        ),
+      );
+    } else {
+      Navigator.of(context).pop(settings);
+    }
+  }
+
   Future<void> _useTokenInstead() async {
     final updated = await Navigator.of(context).push<AppSettings>(
       MaterialPageRoute(
-        builder: (_) => SettingsScreen(initial: _current),
+        builder: (_) => ServerFormScreen(
+          registry: widget.registry,
+          initial: AppSettings(
+            baseUrl: AppSettings.normalizeBaseUrl(_url.text),
+            token: '',
+          ),
+          isAdding: true,
+        ),
       ),
     );
     if (!mounted || updated == null) return;
-    if (widget.isFirstRun) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => PartsScreen(settings: updated)),
-      );
-    } else {
-      Navigator.of(context).pop(updated);
-    }
+    _done(updated);
+  }
+
+  Future<void> _pickSavedHost() async {
+    final hosts = widget.registry.knownHosts;
+    if (hosts.isEmpty) return;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 16, 16, 8),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text('Saved servers'),
+              ),
+            ),
+            for (final host in hosts)
+              ListTile(
+                leading: const Icon(Icons.dns_outlined),
+                title: Text(host),
+                onTap: () => Navigator.pop(ctx, host),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || picked == null) return;
+    setState(() => _url.text = picked);
   }
 
   @override
@@ -129,11 +172,18 @@ class _LoginScreenState extends State<LoginScreen> {
                       keyboardType: TextInputType.url,
                       autocorrect: false,
                       textInputAction: TextInputAction.next,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Base URL',
                         hintText: 'https://inventory.example.com',
-                        border: OutlineInputBorder(),
-                        prefixIcon: Icon(Icons.link),
+                        border: const OutlineInputBorder(),
+                        prefixIcon: const Icon(Icons.link),
+                        suffixIcon: widget.registry.knownHosts.isEmpty
+                            ? null
+                            : IconButton(
+                                tooltip: 'Saved servers',
+                                icon: const Icon(Icons.dns_outlined),
+                                onPressed: _busy ? null : _pickSavedHost,
+                              ),
                       ),
                       validator: (v) {
                         final s = AppSettings.normalizeBaseUrl(v ?? '');

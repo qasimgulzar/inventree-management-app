@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'login_screen.dart';
 import 'parts_screen.dart';
-import 'settings.dart';
+import 'server_registry.dart';
 import 'theme.dart';
 
 void main() {
@@ -24,23 +24,24 @@ class PhotoSyncApp extends StatelessWidget {
   }
 }
 
-/// Opens Login on first launch, otherwise the parts list.
+/// Opens Login when no server is saved, otherwise the active server's parts.
 class _StartGate extends StatelessWidget {
   const _StartGate();
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<AppSettings>(
-      future: AppSettings.load(),
+    return FutureBuilder<ServerRegistry>(
+      future: ServerRegistry.load(),
       builder: (context, snap) {
         if (!snap.hasData) {
           return const Scaffold(
               body: Center(child: CircularProgressIndicator()));
         }
-        final s = snap.data!;
-        return s.isConfigured
-            ? PartsScreen(settings: s)
-            : LoginScreen(initial: s, isFirstRun: true);
+        final registry = snap.data!;
+        final active = registry.active;
+        return active != null
+            ? PartsScreen(settings: active.toSettings(), registry: registry)
+            : LoginScreen(registry: registry, isFirstRun: true);
       },
     );
   }
