@@ -339,6 +339,15 @@ flutter build apk --release
 > The release build is currently signed with the **debug** signing config
 > (`android/app/build.gradle.kts`). Add a real signing config before distributing.
 
+### Automated releases (GitHub Actions)
+
+Every push to `main` runs `.github/workflows/release.yml`: it installs dependencies, runs
+`flutter analyze --no-fatal-infos` and `flutter test`, builds the release APK, and publishes
+a GitHub Release tagged `v{version}-build.{run_number}` with the APK attached as
+`photosync-v{version}-build.{run_number}.apk`. The workflow can also be started manually
+from **Run workflow**. Until a signing config is added, these APKs are debug-signed like
+local builds.
+
 If you're recreating platform scaffolding from scratch:
 
 ```bash
@@ -375,6 +384,8 @@ test/
 ├── server_registry_test.dart  # Migration, upsert/activate/remove, persistence, corrupt JSON
 ├── login_screen_test.dart     # Saved-host picker fills URL only (no credentials)
 └── widget_test.dart           # Smoke test: app boots to a Scaffold
+.github/
+└── workflows/release.yml   # CI: analyze + test + APK build + GitHub Release on main
 android/                  # Android host project
 ```
 

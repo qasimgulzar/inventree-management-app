@@ -1,0 +1,73 @@
+name: Build and release APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-main
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Prepare release metadata
+        id: meta
+        run: |
+          version=$(sed -n 's/^version: *\([0-9][0-9.]*\).*/\1/p' pubspec.yaml | head -n1)
+          if [ -z "$version" ]; then
+            echo "Could not read version from pubspec.yaml" >&2
+            exit 1
+          fi
+          tag="v${version}-build.${{ github.run_number }}"
+          apk="photosync-${tag}.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          echo "name=PhotoSync ${version} (build ${{ github.run_number }})" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.name }}
+          files: ${{ steps.meta.outputs.apk }}
+          generate_release_notes: true
+          body: |
+            Automated build from `main` at ${{ github.sha }}.
+
+            Download `${{ steps.meta.outputs.apk }}` to install on an Android device.
+
+            Note: this APK is signed with the debug keystore (see README) — configure a
+            release signing key before distributing.
