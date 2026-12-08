@@ -1,4 +1,4 @@
-name: Build and release APK
+name: Build and release apps
 
 on:
   push:
@@ -13,7 +13,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  android:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -42,6 +42,63 @@ jobs:
       - name: Build release APK
         run: flutter build apk --release
 
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.50.1'
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Build unsigned iOS app
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ios/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ios/ipa/Payload/
+          cd build/ios/ipa
+          zip -qry "$GITHUB_WORKSPACE/inventreemanager-unsigned.ipa" Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: inventreemanager-unsigned.ipa
+          if-no-files-found: error
+
+  publish:
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Download APK
+        uses: actions/download-artifact@v4
+        with:
+          name: android-apk
+          path: dist/android
+
+      - name: Download IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-ipa
+          path: dist/ios
+
       - name: Prepare release metadata
         id: meta
         run: |
@@ -52,9 +109,12 @@ jobs:
           fi
           tag="v${version}-build.${{ github.run_number }}"
           apk="inventreemanager-${tag}.apk"
-          cp build/app/outputs/flutter-apk/app-release.apk "$apk"
+          ipa="inventreemanager-${tag}-unsigned.ipa"
+          mv dist/android/app-release.apk "$apk"
+          mv dist/ios/inventreemanager-unsigned.ipa "$ipa"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
           echo "apk=$apk" >> "$GITHUB_OUTPUT"
+          echo "ipa=$ipa" >> "$GITHUB_OUTPUT"
           echo "name=InventreeManager ${version} (build ${{ github.run_number }})" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub release
@@ -62,12 +122,15 @@ jobs:
         with:
           tag_name: ${{ steps.meta.outputs.tag }}
           name: ${{ steps.meta.outputs.name }}
-          files: ${{ steps.meta.outputs.apk }}
+          files: |
+            ${{ steps.meta.outputs.apk }}
+            ${{ steps.meta.outputs.ipa }}
           generate_release_notes: true
           body: |
             Automated build from `main` at ${{ github.sha }}.
 
-            Download `${{ steps.meta.outputs.apk }}` to install on an Android device.
-
-            Note: this APK is signed with the debug keystore (see README) — configure a
-            release signing key before distributing.
+            - `${{ steps.meta.outputs.apk }}` — install on Android. Signed with the
+              debug keystore (see README); configure a release signing key before
+              distributing.
+            - `${{ steps.meta.outputs.ipa }}` — iOS build with no code signing. Re-sign it
+              (Xcode, Sideloadly, AltStore) before installing on a device.
