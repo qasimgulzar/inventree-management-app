@@ -424,9 +424,49 @@ class ParametersApi {
         'Accept': 'application/json',
       };
 
+  /// Part templates the Add part form knows how to edit.
+  static const corePartTemplateNames = ['Symbol', 'Footprint', 'Value'];
+
   Future<List<ParameterTemplate>> templates() async {
     final items = await _fetchAllPages(settings, '/api/parameter/template/');
     return items.map(ParameterTemplate.fromJson).toList();
+  }
+
+  /// POST /api/parameter/template/ for a part template.
+  Future<ParameterTemplate> createTemplate(String name) async {
+    final res = await http
+        .post(
+          Uri.parse('${settings.baseUrl}/api/parameter/template/'),
+          headers: {...authHeaders, 'Content-Type': 'application/json'},
+          body: jsonEncode({'name': name, 'model_type': 'part'}),
+        )
+        .timeout(const Duration(seconds: 30));
+    if (res.statusCode < 200 || res.statusCode >= 300) {
+      throw _error('Create template', res);
+    }
+    return ParameterTemplate.fromJson(
+        jsonDecode(utf8.decode(res.bodyBytes)) as Map<String, dynamic>);
+  }
+
+  /// Lists templates, creating any of [names] that do not exist yet.
+  Future<List<ParameterTemplate>> ensureTemplates(List<String> names) async {
+    var templates = await this.templates();
+    final missing = [
+      for (final name in names)
+        if (!templates.any((t) =>
+            t.isPartTemplate && t.name.toLowerCase() == name.toLowerCase()))
+          name,
+    ];
+    if (missing.isEmpty) return templates;
+    for (final name in missing) {
+      try {
+        await createTemplate(name);
+      } on ApiException {
+        // Creation may fail on older servers or race with another client;
+        // the re-fetch below reflects whatever actually exists.
+      }
+    }
+    return this.templates();
   }
 
   Future<List<PartParameter>> listForPart(int partPk) async {

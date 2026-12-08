@@ -45,9 +45,11 @@ taps.
   non-resistor/capacitor symbol and footprint (about 22.8k symbols and 14.3k footprints)
   through a searchable picker. **Enter manually…** accepts any text when nothing matches.
   Works offline.
-- **Parameter values** — `Symbol`/`Footprint`/`Value` rows are always shown when those
-  templates exist; category templates and ad-hoc templates render as text, switch, or choice
-  rows. Values are written to the existing templates — no extra templates are created.
+- **Parameter values** — `Symbol`/`Footprint`/`Value` rows are always shown: at form load
+  the app creates any of those templates that are missing on the server
+  (`POST /api/parameter/template/`). Category templates and ad-hoc templates render as
+  text, switch, or choice rows. Values are written to the existing (or just-created)
+  templates.
 - **Photo at creation** — camera/gallery with the same WebP pipeline; the image travels in
   the same multipart create request, so a failed create leaves no partial part.
 - **Connection test** — the server form (Settings → Servers, or Add server) can ping the API

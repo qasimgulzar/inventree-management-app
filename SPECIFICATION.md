@@ -1,7 +1,7 @@
 # InventreeManager — Specification
 
 Status: As-built, including Add Part (FR-17–FR-24) and multi-server support (FR-25–FR-28).
-Version: 1.4.2
+Version: 1.4.3
 
 ## Revision history
 
@@ -14,6 +14,7 @@ Version: 1.4.2
 | 1.4.0 | 2026-12-08 | Multi-server: a registry of saved servers (address + API token only), remembered addresses on Login, add/switch/remove servers while signed in, and one-time migration from the legacy single-server keys. |
 | 1.4.1 | 2026-12-08 | Renamed the app to InventreeManager (Android label, in-app titles, release naming, token label). Package name and `applicationId` are unchanged, so existing installs and data persist. |
 | 1.4.2 | 2026-12-08 | Added iOS platform support: host project with camera/photo-library usage strings and display name; CI now publishes an unsigned IPA alongside the APK. |
+| 1.4.3 | 2026-12-08 | Missing `Symbol`/`Footprint`/`Value` parameter templates are now created on the backend when the Add part form loads, instead of their rows being omitted. |
 
 ---
 
@@ -653,11 +654,13 @@ them on subsequent launches. Usernames and passwords are never stored.
   no runtime calls to KiCad.
 
 ### FR-22 — Persisting Symbol and Footprint parameters
-- Values are written to the backend's existing **Symbol** and **Footprint** parameter
-  templates (`model_type: part`, matched case-insensitively); no additional templates are
-  created and template-add permission is not required.
-- If either template is missing on the backend, its row is omitted and nothing is written
-  for it.
+- Values are written to the backend's **Symbol** and **Footprint** parameter
+  templates (`model_type: part`, matched case-insensitively).
+- When the Add part form loads, missing `Symbol`, `Footprint`, or `Value` templates are
+  created on the backend (`POST /api/parameter/template/`, `model_type: "part"`) so their
+  rows are always available. Creation requires template-add permission; if it fails (for
+  example, a read-only token), the template stays missing and its row is omitted for this
+  session.
 - Dataset picks store `Device:{symbol}` and `{footprintLibrary}:{footprintName}`; manually
   entered text is stored verbatim. The **Value** template renders as a normal text row.
 - AC: after saving a resistor with footprint `R_0805_2012Metric`, the part has
@@ -902,12 +905,15 @@ GET {BASE_URL}/api/part/category/
 
 ### 8.7 Parameter templates
 ```
-GET {BASE_URL}/api/parameter/template/
+GET  {BASE_URL}/api/parameter/template/
+POST {BASE_URL}/api/parameter/template/  {name, model_type:"part"}
 ```
 - **200** → array/paginated templates with `pk`, `name`, `units`, `checkbox`, `choices`,
   `enabled`, `model_type`. `choices` may be a JSON array, a JSON-encoded string, or a plain
   string.
 - Used for the always-shown Symbol/Footprint/Value rows, category rows, and ad-hoc rows.
+- The POST creates missing `Symbol`/`Footprint`/`Value` templates when the Add part form
+  loads; requires template-add permission.
 
 ### 8.8 Part parameter values
 ```
@@ -915,10 +921,9 @@ GET   {BASE_URL}/api/parameter/?model_type=part&model_id={pk}
 POST  {BASE_URL}/api/parameter/            {template, model_type:"part", model_id, data}
 PATCH {BASE_URL}/api/parameter/{pk}/       {data}
 ```
-- Symbol and Footprint values target the existing templates of those names; no templates are
-  created (no template-add permission required).
-- Unique per (`model_type`, `model_id`, `template`); a duplicate POST returns 400 and the
-  client falls back to PATCH.
+- Symbol and Footprint values target the templates of those names; missing templates are
+  created first (see 8.7). Values are unique per (`model_type`, `model_id`, `template`); a
+  duplicate POST returns 400 and the client falls back to PATCH.
 - Writes require parameter permissions.
 
 ---
@@ -1142,7 +1147,7 @@ token:
    ad-hoc parameter values can be added. *(FR-18, FR-19)*
 9. Symbol and Footprint parameters render as dropdowns; Resistor/Capacitor filter the options
    and footprints follow `ki_fp_filters`; **Enter manually…** accepts any text; values
-   persist on the existing templates. *(FR-20, FR-21, FR-22)*
+   persist on the Symbol/Footprint templates (created server-side if missing). *(FR-20, FR-21, FR-22)*
 10. A photo can be attached at creation; it is compressed to WebP, sent in the same request,
     and shown in the grid; a failed create leaves no part. *(FR-23)*
 11. 400/401/403/timeout keep the form, and retry edits the same part instead of duplicating

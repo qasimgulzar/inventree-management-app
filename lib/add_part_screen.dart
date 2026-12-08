@@ -143,7 +143,8 @@ class _AddPartScreenState extends State<AddPartScreen> {
 
   Future<void> _loadTemplates() async {
     try {
-      final templates = await _parametersApi.templates();
+      final templates = await _parametersApi
+          .ensureTemplates(ParametersApi.corePartTemplateNames);
       if (!mounted) return;
       setState(() {
         _templates = templates;
