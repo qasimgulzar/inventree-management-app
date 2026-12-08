@@ -56,6 +56,22 @@ taps.
 
 ---
 
+## Screenshots
+
+Captured on Android (Pixel emulator) against a live InvenTree server.
+
+| Parts grid | Photo source | Upload preview | Server switcher |
+|---|---|---|---|
+| <img src="docs/screenshots/01-parts.png" width="220"> | <img src="docs/screenshots/02-photo-source.png" width="220"> | <img src="docs/screenshots/03-upload.png" width="220"> | <img src="docs/screenshots/04-server-switcher.png" width="220"> |
+| "Only without image" filter, search, and the Add part FAB | Pick a tile to take a photo or choose from the gallery | Compressed WebP (45 KB) previewed before uploading | Switch, add, or manage servers from the app bar |
+
+| Manage servers | Add server | API token form | Add part |
+|---|---|---|---|
+| <img src="docs/screenshots/05-servers.png" width="220"> | <img src="docs/screenshots/06-add-server.png" width="220"> | <img src="docs/screenshots/07-server-token.png" width="220"> | <img src="docs/screenshots/08-add-part.png" width="220"> |
+| Saved servers with the active one marked; only addresses and tokens are stored | Choose username & password sign-in or a pasted API token | Test the connection before connecting; the token field is masked | Create a part with category, KiCad Symbol/Footprint/Value, and an optional photo |
+
+---
+
 ## How it works
 
 ### Components
@@ -396,6 +412,8 @@ test/
 └── widget_test.dart           # Smoke test: app boots to a Scaffold
 .github/
 └── workflows/release.yml   # CI: test + APK/IPA builds + GitHub Release on main
+docs/
+└── screenshots/          # App screenshots embedded in this README
 android/                  # Android host project
 ios/                      # iOS host project (info.plist permissions, unsigned CI builds)
 ```
