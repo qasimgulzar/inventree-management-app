@@ -19,9 +19,31 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
+  flutter_launcher_icons: ^0.14.4
+  flutter_native_splash: ^2.4.8
 
 flutter:
   uses-material-design: true
   assets:
     - assets/inventree_logo.png
     - assets/kicad/kicad_libraries.json.gz
+
+# Launcher icons: `dart run flutter_launcher_icons`
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: assets/inventree_logo.png
+  remove_alpha_ios: true
+  adaptive_icon_background: "#F6F4E7"
+  adaptive_icon_foreground: assets/inventree_logo.png
+  adaptive_icon_foreground_inset: 16
+
+# Native splash screens: `dart run flutter_native_splash:create`
+flutter_native_splash:
+  color: "#F6F4E7"
+  image: assets/inventree_logo.png
+  android: true
+  ios: true
+  android_12:
+    image: assets/inventree_logo.png
+    icon_background_color: "#F6F4E7"
