@@ -358,23 +358,47 @@ flutter build ios --release --no-codesign
 # → build/ios/iphoneos/Runner.app (zip into Payload/ for an .ipa)
 ```
 
-> The Android release is currently signed with the **debug** signing config
-> (`android/app/build.gradle.kts`). Add a real signing config before distributing.
+The Android release build uses a stable release key when these environment variables point at
+a keystore (CI sets them from repository secrets — see below); otherwise it falls back to debug
+signing for local use:
+
+| Variable | Meaning |
+|---|---|
+| `ANDROID_KEYSTORE_PATH` | Path to the `.jks` keystore |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | Key alias |
+| `ANDROID_KEY_PASSWORD` | Key password |
+
+> Keep the keystore safe: losing it means future releases cannot update installed apps.
 > The iOS build is unsigned and must be re-signed (Xcode, Sideloadly, AltStore) to install.
 
 ### Automated releases (GitHub Actions)
 
 Every push to `main` runs `.github/workflows/release.yml`:
 
-- **android** (Ubuntu): analyze, test, build the release APK.
-- **ios** (macOS): build the unsigned iOS app and package it as an `.ipa`.
+- **android** (Ubuntu): analyze, test, build the release APK (signed with the release key
+  from repository secrets when `ANDROID_KEYSTORE_BASE64` is set), upload it.
+- **ios** (macOS): build the unsigned iOS app with `--no-codesign` and package it as an `.ipa`.
 - **publish**: download both artifacts and create a GitHub Release tagged
   `v{version}-build.{run_number}` containing
   `inventreemanager-v{version}-build.{run_number}.apk` and
   `inventreemanager-v{version}-build.{run_number}-unsigned.ipa`.
 
-The workflow can also be started manually from **Run workflow**. Until a signing config is
-added, APKs are debug-signed and the IPA is unsigned, like local builds.
+The version name comes from `pubspec.yaml`; the Android `versionCode` and iOS build number are
+the Actions run number, so each release updates cleanly over the previous one. The APK signing
+key is constant across runs, so installs update in place instead of requiring an uninstall.
+
+Signing secrets (set once per repository):
+
+| Secret | Contents |
+|---|---|
+| `ANDROID_KEYSTORE_BASE64` | `base64 < release.jks` |
+| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
+| `ANDROID_KEY_ALIAS` | Key alias |
+| `ANDROID_KEY_PASSWORD` | Key password |
+
+Without those secrets the workflow still succeeds, producing debug-signed APKs (and every run
+gets a new debug key, so such builds cannot update each other).
 
 If you're recreating platform scaffolding from scratch:
 

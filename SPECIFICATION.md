@@ -15,6 +15,7 @@ Version: 1.4.3
 | 1.4.1 | 2026-12-08 | Renamed the app to InventreeManager (Android label, in-app titles, release naming, token label). Package name and `applicationId` are unchanged, so existing installs and data persist. |
 | 1.4.2 | 2026-12-08 | Added iOS platform support: host project with camera/photo-library usage strings and display name; CI now publishes an unsigned IPA alongside the APK. |
 | 1.4.3 | 2026-12-08 | Missing `Symbol`/`Footprint`/`Value` parameter templates are now created on the backend when the Add part form loads, instead of their rows being omitted. |
+| 1.4.4 | 2026-12-09 | CI releases are signed with a stable release key from repository secrets (no more per-run debug keys), and the Android `versionCode`/iOS build number now come from the Actions run number so releases update in place. |
 
 ---
 
@@ -1106,7 +1107,9 @@ not return to the credential screens.
 - **Registry resilience** — a corrupt registry blob is discarded, so every server must be
   added again; removing the last server returns to Login. Switching relies on stored tokens,
   so an expired token must be updated on that server (Edit or Sign in again).
-- **Debug signing** for release builds; no production signing configured.
+- **Debug signing** as the local default; CI signs release APKs with a stable release key
+  supplied via repository secrets (`ANDROID_KEYSTORE_*`). The Android `versionCode` and iOS
+  build number are the Actions run number, so each release updates the previous install.
 - **No offline queue** — uploads require connectivity at the time of action.
 - **KiCad dataset is broad but not exhaustive per format** — every symbol and footprint from
   the official libraries is bundled as name/description/keyword metadata (no graphics, no pin
@@ -1115,8 +1118,9 @@ not return to the credential screens.
 - **Backend template names are assumed** — the KiCad dropdowns bind to `Symbol` and
   `Footprint` part templates (case-insensitive); if a backend names them differently, those
   rows become ordinary text parameters.
-- **No template creation** — missing Symbol/Footprint templates are not created; no
-  template-add permission is needed.
+- **Only the core templates are created** — missing `Symbol`/`Footprint`/`Value` part
+  templates are created on the backend when the Add part form loads (requires template-add
+  permission); no other templates are ever created.
 - **No KiCad graphics** — symbol and footprint metadata only; no schematic/PCB preview.
 - **Minimal automated tests** — widget smoke test, `Part` stock parsing, Add Part dataset
   picker/template/form tests, server-registry migration/upsert/activate/remove persistence,
